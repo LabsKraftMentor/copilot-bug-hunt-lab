@@ -16,15 +16,36 @@ DISCOUNT_BY_TIER: dict[str, Decimal] = {
 
 @dataclass(frozen=True)
 class OrderResult:
+    """Typed result for a single order calculation."""
+
     order_id: str
     total: Decimal
 
 
 def _to_decimal(value: Any) -> Decimal:
+    """Convert any numeric value to Decimal safely via string.
+
+    Args:
+        value: Any numeric type (int, float, str, or Decimal).
+
+    Returns:
+        Decimal representation of value.
+    """
     return Decimal(str(value))
 
 
 def _parse_expiry(expiry: str) -> date:
+    """Parse coupon expiry date from YYYY-MM-DD string.
+
+    Args:
+        expiry: Date string in format "YYYY-MM-DD".
+
+    Returns:
+        Parsed date object.
+
+    Raises:
+        ValueError: If date string is malformed or invalid.
+    """
     try:
         yyyy, mm, dd = expiry.split("-")
         return date(int(yyyy), int(mm), int(dd))
@@ -33,6 +54,16 @@ def _parse_expiry(expiry: str) -> date:
 
 
 def _validate_item(item: dict[str, Any], index: int) -> None:
+    """Validate item dict has required keys and valid values.
+
+    Args:
+        item: Item dict to validate.
+        index: Item index for error reporting.
+
+    Raises:
+        ValueError: If item is missing keys, has invalid name,
+            negative price, or negative qty.
+    """
     required = {"name", "price", "qty"}
     missing = required - set(item.keys())
     if missing:
@@ -43,8 +74,6 @@ def _validate_item(item: dict[str, Any], index: int) -> None:
         raise ValueError(f"Item {index} has negative price.")
     if int(item["qty"]) < 0:
         raise ValueError(f"Item {index} has negative qty.")
-
-
 
 
 def calculate_discounted_total(
@@ -150,7 +179,7 @@ if __name__ == "__main__":
             "id": "A100",
             "items": [{"name": "Laptop", "price": 1200.0, "qty": 1}],
             "customer_type": "enterprise",
-            "coupon": {"percent": 20, "expires_at": "2020-01-01"},
+            "coupon": {"percent": 20, "expires_at": "2099-01-01"},
         },
     ]
 
