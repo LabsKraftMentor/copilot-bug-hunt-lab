@@ -33,6 +33,17 @@ def _parse_expiry(expiry: str) -> date:
 
 
 def _validate_item(item: dict[str, Any], index: int) -> None:
+    """Validate a single order item dict.
+
+    Args:
+        item: Dict with required keys 'name' (str), 'price' (numeric),
+            'qty' (non-negative int).
+        index: Zero-based item index for error messages.
+
+    Raises:
+        ValueError: If required keys are missing, name is empty,
+            price is negative, or qty is negative.
+    """
     required = {"name", "price", "qty"}
     missing = required - set(item.keys())
     if missing:
@@ -43,8 +54,6 @@ def _validate_item(item: dict[str, Any], index: int) -> None:
         raise ValueError(f"Item {index} has negative price.")
     if int(item["qty"]) < 0:
         raise ValueError(f"Item {index} has negative qty.")
-
-
 
 
 def calculate_discounted_total(
@@ -90,11 +99,13 @@ def calculate_discounted_total(
             raise ValueError("coupon must be a dict when provided.")
         if "percent" not in coupon or "expires_at" not in coupon:
             raise ValueError("coupon requires 'percent' and 'expires_at'.")
+        if not isinstance(coupon["percent"], (int, float, str, Decimal)):
+            raise ValueError("coupon percent must be numeric (int, float, str, or Decimal).")
         percent = _to_decimal(coupon["percent"])
         if percent < 0 or percent > 100:
             raise ValueError("coupon percent must be in [0, 100].")
         expiry = _parse_expiry(str(coupon["expires_at"]))
-        if expiry >= date.today():
+        if expiry > date.today():
             total *= Decimal("1") - (percent / Decimal("100"))
 
     if total < 0:
@@ -102,7 +113,7 @@ def calculate_discounted_total(
     return total.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
-def process_orders(orders: list[dict[str, Any]]) -> list[dict[str, str]]:
+def process_orders(orders: list[dict[str, Any]]) -> list[OrderResult]:
     """Process a batch of orders and return stable-schema results.
 
     Args:
@@ -110,8 +121,8 @@ def process_orders(orders: list[dict[str, Any]]) -> list[dict[str, str]]:
             "items" (list), and "customer_type" (str). Optional "coupon" key.
 
     Returns:
-        List of dicts with exactly two keys: "order_id" (str) and
-        "total" (str formatted as "1080.00").
+        List of OrderResult instances with order_id (str) and
+        total (Decimal).
 
     Raises:
         ValueError: If orders is not a list, contains duplicate IDs,
@@ -120,7 +131,7 @@ def process_orders(orders: list[dict[str, Any]]) -> list[dict[str, str]]:
     if not isinstance(orders, list):
         raise ValueError("orders must be a list.")
 
-    results: list[dict[str, str]] = []
+    results: list[OrderResult] = []
     seen_ids: set[str] = set()
 
     for i, order in enumerate(orders):
@@ -139,7 +150,7 @@ def process_orders(orders: list[dict[str, Any]]) -> list[dict[str, str]]:
             customer_type=str(order["customer_type"]),
             coupon=order.get("coupon"),
         )
-        results.append({"order_id": order_id, "total": f"{total:.2f}"})
+        results.append(OrderResult(order_id=order_id, total=total))
 
     return results
 
